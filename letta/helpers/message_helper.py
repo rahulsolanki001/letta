@@ -89,6 +89,33 @@ def _parse_data_image_url(url: str) -> tuple[str, str]:
         raise LettaImageFetchError(url=url[:100] + "...", reason="Invalid data URL format") from exc
 
 
+def translate_openai_content_to_letta(content: str | list[dict]) -> str | list[dict]:
+    """Translate OpenAI-style chat message content into Letta's native content-block shape.
+
+    OpenAI vision clients send images as {"type": "image_url", "image_url": {"url": ...}},
+    but Letta's MessageCreate schema expects {"type": "image", "source": {...}}. This
+    normalizes image_url blocks into the native shape (base64 data URLs become
+    Base64Image sources, other URLs become UrlImage sources) so they pass validation.
+    Other block types (e.g. "text") are passed through untouched.
+    """
+    if not isinstance(content, list):
+        return content
+
+    translated = []
+    for item in content:
+        if isinstance(item, dict) and item.get("type") == "image_url":
+            url = item.get("image_url", {}).get("url", "")
+            url_scheme = _validate_image_source_url(url)
+            if url_scheme == "data":
+                image_data, media_type = _parse_data_image_url(url)
+                translated.append({"type": "image", "source": {"type": "base64", "media_type": media_type, "data": image_data}})
+            else:
+                translated.append({"type": "image", "source": {"type": "url", "url": url}})
+        else:
+            translated.append(item)
+    return translated
+
+
 async def convert_message_creates_to_messages(
     message_creates: list[MessageCreate],
     agent_id: str,

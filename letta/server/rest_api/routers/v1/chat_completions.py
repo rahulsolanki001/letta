@@ -7,6 +7,7 @@ from openai.types.chat.chat_completion_message_param import ChatCompletionMessag
 from pydantic import BaseModel, Field
 
 from letta.errors import LettaInvalidArgumentError
+from letta.helpers.message_helper import translate_openai_content_to_letta
 from letta.log import get_logger
 from letta.schemas.enums import MessageRole
 from letta.schemas.letta_request import LettaStreamingRequest
@@ -92,7 +93,7 @@ async def _handle_chat_completion(
     letta_messages = [
         MessageCreate(
             role=MessageRole.user,
-            content=last_user_message.get("content", ""),
+            content=translate_openai_content_to_letta(last_user_message.get("content", "")),
         )
     ]
 
